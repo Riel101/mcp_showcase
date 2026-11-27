@@ -69,3 +69,11 @@ test('support and order history have bounded pagination',t=>{
 test('saved state survives database restart',()=>{
  const directory=mkdtempSync(join(tmpdir(),'forme-persistence-'));const file=join(directory,'store.sqlite');let f=createCommerce(file);try{f.ensureCustomer('alice','alice@example.test','Alice');f.execute('manage_cart',{operation:'add',items:[{productId:'daily-mug',quantity:2}]},'alice');f.close();f=createCommerce(file);assert.equal((f.execute('manage_cart',{operation:'view'},'alice') as Cart).itemCount,2);}finally{f.close();rmSync(directory,{recursive:true,force:true});}
 });
+
+test('existing order history uses current catalog photo links after image delivery cleanup', t => {
+ const f=fixture();t.after(f.close);f.add();const placed=f.purchase();
+ const legacy={...placed.order,items:placed.order.items.map(item=>({...item,image:'/media/retired-photo.webp'}))};
+ f.db.prepare('UPDATE orders SET document=? WHERE id=?').run(JSON.stringify(legacy),placed.order.id);
+ const history=f.call<{orders:Order[]}>('track_orders',{orderId:placed.order.id});
+ assert.equal(history.orders[0].items[0].image,'/images/daily-mug.webp');
+});

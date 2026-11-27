@@ -41,6 +41,10 @@ All 22 automated regression tests passed. Separate Worker type checking and Wran
 
 The complete smoke test passed both locally in workerd and against the public deployment: storefront/deep links/images, catalog, request limits, registration/login, OAuth PKCE consent and token exchange, official MCP SDK tool discovery, shared browser/agent cart, checkout and idempotency, cancellation, secure cookies, and grant revocation. The smoke account and cancelled order remain in hosted test data; the OAuth grant is revoked. Local Node accounts were not copied to the new hosted database.
 
-## Canonical product imagery — 19 November 2026
+## Link-only product session policy — 20 November 2026
 
-Discovery and wishlist summaries include absolute primary `image` URLs from the catalog. Inspection embeds actual primary WebP photos as MCP image blocks by default; `includeImages: false` supports text-only comparisons. Photos load directly through the Cloudflare Static Assets binding in the Worker, with per-photo size bounds. Node integration tests assert embedded bytes exactly match the website asset. Live connector checks verified all 20 products return image blocks and share discovery/inspection URLs. The homepage Arc Task Lamp hero now uses the same photo as its product page. MCP descriptions direct clients to avoid external retailer or generated substitutes; client rendering remains outside server control.
+The complete product facts/photo-link skill is delivered in the MCP initialization instructions for every fresh connection. Product responses are text-only and contain canonical photo URLs for clickable links. Embedded-image options, MCP photo resources, resource links, hashing, browser verification, and the on-demand guide tool have been removed. Storefront images use normal image elements, with no substitute photo on failure.
+
+Integration tests check the exact startup skill in two fresh SDK client connections, absence of legacy tools/capabilities/options, text-only discovery and inspection even with a stale image flag, and matching website image URLs. Prior image delivery validation records are superseded by this policy.
+
+Production build, Worker type check, skill validation and all 23 regression tests passed. Live deployment 60897113-732b-47ef-bdb0-4bace3f8b599 passed fresh-session policy delivery, text-only discovery/inspection, working canonical photo links, OAuth, shared cart, checkout idempotency, cancellation and revocation. The deployment package was refreshed with the link-only policy and removed legacy image-delivery code.

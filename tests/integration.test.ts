@@ -88,19 +88,31 @@ test('OAuth-authorized MCP shopping and browser share a single persistent custom
   assert.ok(JSON.stringify(tools).length < 24000, "Tool discovery must remain compact.");
   for (const name of ['discover_products', 'inspect_products', 'manage_cart', 'prepare_checkout', 'place_order', 'track_orders', 'request_return', 'contact_support']) assert.ok(tools.tools.some(tool => tool.name === name), name);
   const call = async <T>(name: string, args: Record<string, unknown> = {}) => resultData<T>(await client.callTool({ name, arguments: args }));
-  const catalog = await call<{ products: Array<Pick<Product, 'id'> & { image: string }> }>('discover_products', { limit: 3 });
+  const skillText = readFileSync(resolve('skills/forme-product-images/SKILL.md'), 'utf8');
+  assert.equal(client.getInstructions(), skillText, 'Session skill must arrive during initialize without a guide tool call');
+  assert.ok(!tools.tools.some(tool => tool.name === 'get_product_display_guide'));
+  assert.equal(client.getServerCapabilities()?.resources, undefined);
+  for (const name of ['discover_products', 'inspect_products']) {
+    const tool = tools.tools.find(tool => tool.name === name)!;
+    assert.ok(!Object.hasOwn(tool.inputSchema.properties ?? {}, 'includeImages'));
+  }
+  const discovery = await client.callTool({ name: 'discover_products', arguments: { limit: 3 } });
+  assert.ok((discovery.content as Array<{type: string}>).every(block => block.type === 'text'), 'Discovery must return only text with clickable image URLs');
+  const catalog = resultData<{ products: Array<Pick<Product, 'id'> & { image: string }> }>(discovery);
   assert.ok(catalog.products.length > 0 && catalog.products.length <= 3);
   for (const summary of catalog.products) {
     const website = await (await f.request('/api/products/' + summary.id)).json() as { products: Product[] };
     assert.equal(summary.image, new URL(website.products[0].images[0], f.baseUrl).href);
-    const inspectionResult = await client.callTool({ name: 'inspect_products', arguments: { productIds: [summary.id] } });
+    const inspectionResult = await client.callTool({ name: 'inspect_products', arguments: { productIds: [summary.id], includeImages: true } });
+    assert.ok((inspectionResult.content as Array<{type: string}>).every(block => block.type === 'text'), 'Even stale client image flags must never embed images');
     const inspected = resultData<{ products: Product[] }>(inspectionResult);
-    const photo = (inspectionResult.content as Array<{ type: string; data?: string; mimeType?: string }>).find(block => block.type === 'image');
-    assert.ok(photo?.data, 'Inspection must embed the actual product photo');
-    assert.equal(photo.mimeType, 'image/webp');
-    assert.deepEqual(Buffer.from(photo.data, 'base64'), readFileSync(resolve('public', website.products[0].images[0].slice(1))));
     assert.equal(summary.image, inspected.products[0].images[0]);
+    assert.ok(!Object.hasOwn(summary, 'imageReference'));
   }
+  const freshClient = new Client({ name: 'forme-fresh-session', version: '1.0.0' });
+  await freshClient.connect(new StreamableHTTPClientTransport(new URL(f.baseUrl + '/mcp'), { requestInit: { headers: { Authorization: 'Bearer ' + token.access_token } } }));
+  assert.equal(freshClient.getInstructions(), skillText, 'Every fresh session must receive the full policy');
+  await freshClient.close();
   const product = catalog.products[0];
   const cart = await call<Cart>('manage_cart', { operation: 'add', items: [{ productId: product.id, quantity: 1 }] });
   assert.equal(cart.itemCount, 1);

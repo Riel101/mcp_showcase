@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, CircleAlert, LoaderCircle, Minus, Plus, X } from "lucide-react";
 import type { AddressInput, Cart, Order } from "../shared/commerce";
 import { dollars } from "./api";
@@ -53,14 +53,9 @@ export function Empty({ title, children, href, label, icon }: { title: string; c
 }
 
 export function ProductImage({ src, alt, eager = false }: { src?: string; alt: string; eager?: boolean }) {
-  return <img src={src || "/images/forme-studio.webp"} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async"
-    onError={(event) => {
-      const image = event.currentTarget;
-      if (!image.dataset.fallback) {
-        image.dataset.fallback = "true";
-        image.src = "/images/forme-studio.webp";
-      }
-    }} />;
+  const [failedSource, setFailedSource] = useState<string>();
+  if (!src || failedSource === src) return <span className="image-unavailable" role="img" aria-label={`${alt || 'Product'} image unavailable`}>Image unavailable</span>;
+  return <img src={src} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setFailedSource(src)} />;
 }
 
 export function Quantity({ value, onChange, max = 99, disabled = false, label = "Quantity" }: {

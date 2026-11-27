@@ -121,14 +121,25 @@ try {
   await client.connect(transport, { timeout: 15_000 });
   const { tools } = await client.listTools();
   assert.ok(tools.some(tool => tool.name === 'prepare_checkout'));
-  const discovery = await call('discover_products', { limit: 16 });
+  assert.ok(!tools.some(tool => tool.name === 'get_product_display_guide'));
+  assert.equal(client.getServerCapabilities()?.resources, undefined);
+  const instructions = client.getInstructions();
+  assert.ok(instructions?.includes('Never hallucinate, fabricate, or guess any information about a product, including its images.'));
+  assert.ok(instructions?.includes('Do not display, embed, render, generate, or attach product images'));
+  const discoveryResult = await client.callTool({ name: 'discover_products', arguments: { limit: 16 } });
+  assert.ok(discoveryResult.content.every(block => block.type === 'text'));
+  const discovery = discoveryResult.structuredContent;
+  assert.ok(discovery?.products?.length);
   for (const product of discovery.products) {
     const details = await requireJson(await request('/api/products/' + product.id), 200, 'Website product');
-    assert.equal(product.image, new URL(details.products[0].images[0], baseUrl).href, 'Discovery must use the storefront photo');
-    const photo = await expectStatus(await request(product.image), 200, 'Discovery photo');
+    assert.equal(product.image, new URL(details.products[0].images[0], baseUrl).href);
+    assert.equal(product.imageReference, undefined);
+    const photo = await expectStatus(await request(product.image), 200, 'Clickable product photo');
     assert.match(photo.headers.get('content-type') ?? '', /image\/webp/);
   }
-  console.log('Discovery images match storefront product images.');
+  const inspection = await client.callTool({ name: 'inspect_products', arguments: { productIds: [discovery.products[0].id] } });
+  assert.ok(inspection.content.every(block => block.type === 'text'));
+  console.log('Fresh-session product facts policy and link-only product photos passed.');
   const cart = await call('manage_cart', { operation: 'add', items: [{ productId: 'daily-mug', quantity: 1 }] });
   assert.equal(cart.itemCount, 1);
   const browserCart = await requireJson(await action('manage_cart', { operation: 'view' }), 200, 'Shared browser cart');

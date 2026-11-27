@@ -64,4 +64,4 @@ Tests exercise commerce invariants, authorization, and cross-channel MCP workflo
 | `src/client/` | React storefront |
 | `tests/` | Domain, OAuth, and integration checks |
 
-[Cloudflare deployment](docs/CLOUDFLARE.md) · [Client presentation walkthrough](docs/SHOWCASE.md) · [MCP design](docs/MCP_DESIGN.md) · [Deployment](docs/DEPLOYMENT.md)
+[Cloudflare deployment](docs/CLOUDFLARE.md) · [Client presentation walkthrough](docs/SHOWCASE.md) · [MCP design](docs/MCP_DESIGN.md) · [Product session policy](docs/PRODUCT_SESSION_POLICY.md) · [Deployment](docs/DEPLOYMENT.md)

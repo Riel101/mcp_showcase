@@ -16,7 +16,11 @@
     "cf:dev": "wrangler dev",
     "cf:deploy": "npm run build && wrangler deploy",
     "cf:types": "wrangler types",
-    "cf:check": "wrangler deploy --dry-run"
+    "cf:check": "wrangler deploy --dry-run",
+    "prebuild": "npm run skill:build",
+    "pretest": "npm run skill:build",
+    "predev": "npm run skill:build",
+    "skill:build": "node scripts/build-skill.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.26.0",

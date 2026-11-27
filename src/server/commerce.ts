@@ -520,7 +520,9 @@ export function createCommerceWithDatabase(db: SqlDatabase): Commerce {
       const prior = db.prepare("SELECT quote_id, response FROM order_idempotency WHERE user_id = ? AND key = ?").get(id, key);
       if (prior) {
         if (prior.quote_id !== quoteId) conflict("idempotency_conflict", "This idempotency key was used for a different checkout quote.");
-        return json<{ order: Order; balance: number }>(String(prior.response));
+        const response = json<{ order: Order; balance: number }>(String(prior.response));
+        normalizeOrderPhotos(response.order);
+        return response;
       }
       const account = customer(id);
       const row = db.prepare(`
@@ -563,8 +565,17 @@ export function createCommerceWithDatabase(db: SqlDatabase): Commerce {
     return withReturns(json<Order>(String(row.document)));
   }
 
+  // Older orders may contain retired content-addressed photo paths.
+  function normalizeOrderPhotos(order: Order): void {
+    for (const item of [...order.items, ...(order.returns ?? []).flatMap(record => record.items)]) {
+      const product = catalogById.get(item.productId);
+      if (product) item.image = product.images[0];
+    }
+  }
+
   function withReturns(order: Order): Order {
     order.returns = db.prepare("SELECT document FROM order_returns WHERE order_id = ? ORDER BY rowid").all(order.id).map(row => json<ReturnRequest>(String(row.document)));
+    normalizeOrderPhotos(order);
     return order;
   }
 
